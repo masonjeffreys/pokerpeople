@@ -57,13 +57,13 @@
     class="absolute top-0 right-0 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded" role="alert">
   </div>
 
-  <div id="playersContainerTop" class="relative flex px-2 py-2">
+  <div id="playersContainerTop" class="relative flex px-14 py-2">
   </div>
 
-  <div id="playersContainerLeft" class="pt-28 absolute left-0 top-0 px-2 gap-8">
+  <div id="playersContainerLeft" class="pt-32 absolute left-0 top-0 px-2 gap-8">
   </div>
 
-  <div id="playersContainerRight" class="pt-28 absolute right-0 top-0 px-2 gap-8">
+  <div id="playersContainerRight" class="pt-32 absolute right-0 top-0 px-2 gap-8">
   </div>
 
 
@@ -295,7 +295,7 @@
       table.classList.add("rounded");
       let dealButton = document.createElement('button');
       let resultText = document.createElement('div');
-      resultText.className = "font-semibold text-gray-800 p-2 m-2"
+      resultText.className = "font-semibold text-gray-800 p-2 m-2 max-h-24 overflow-y-auto" // split pots scroll instead of pushing the board off screen
       dealButton.id = "nextHandBtn";
       dealButton.className = "bg-transparent hover:bg-indigo-600 text-indigo-600 font-semibold hover:text-white py-2 px-4 border border-indigo-600 hover:border-transparent rounded";
       dealButton.type = "button";

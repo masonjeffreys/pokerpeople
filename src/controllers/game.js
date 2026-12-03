@@ -30,6 +30,13 @@ exports.joinGame = async (req, h) => {
     game = Repo.createGame(Table(), gameConfig, gameCode, req.server.app.games);
   }
 
+  if (isTableFull(game, user)){
+    return h.view('home', {
+      user: {firstName: req.payload.firstName, lastName: req.payload.lastName, lastGameCode: game.gameCode},
+      error: "That table is full (" + game.table.numSeats + " players). Try another table code."
+    }).code(409);
+  }
+
   req.cookieAuth.set({
     user: {id: user.id},
     prevDetails: {firstName: user.firstName, lastName: user.lastName, lastGameCode: game.gameCode}});
@@ -59,12 +66,22 @@ exports.testGame = (req, h) => {
   return h.redirect('/game/' + game.gameCode);
 }
 
+function isTableFull(game, user){
+  // A player already seated can always come back; anyone else needs a free seat.
+  let alreadySeated = game.players.some(p => p.id === user.id);
+  return !alreadySeated && game.players.length >= game.table.numSeats;
+}
+
 exports.viewGame = (req, h) => {
   // Retrieve player and game and add player to game
   // Render main game play view
   
   let game = Utils.getByAttributeValue(req.server.app.games, "gameCode", req.params.gameCode);
   let player = Repo.getOrCreateUser({id: req.auth.credentials.user.id}, req.server.app.users);
+  if (!game || isTableFull(game, player)){
+    // No such table, or no seat for this player: back to the home page to pick a table.
+    return h.redirect('/');
+  }
 
   // console.log("UserId: ", player.id, " is joining gameId: ", game.id);
   Orchestrator.addPlayerToGame(game, player);

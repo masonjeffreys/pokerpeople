@@ -16,6 +16,9 @@
   <h2 class="font-bold text-4xl text-center">Poker for People</h2>
   <p class="mb-4 text-center">Open source Hold 'em</p>
   <form class="bg-white shadow-md rounded px-8 pt-6 pb-8 mb-4" action="/joinGame" method="POST">
+    {{#if error}}
+    <p id="joinError" class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded" role="alert">{{error}}</p>
+    {{/if}}
     <p class="mb-4">Enter your info below to join or create a new table. </p>
     <p class="mb-4 text-sm text-gray-400 italic">If you're the first to enter a Table Code, you'll create that table.</p>
     <div class="mb-4">
