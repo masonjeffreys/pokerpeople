@@ -48,6 +48,6 @@
     "ext": "js,json,html"
   },
   "engines": {
-    "node": ">=18"
+    "node": "22.x"
   }
 }
