@@ -1,5 +1,5 @@
 {
-  "name": "poker",
+  "name": "poker-for-people",
   "version": "1.0.0",
   "description": "Multi-player poker app",
   "main": "index.js",
@@ -9,18 +9,17 @@
     "start:dev": "npm run tailwind && npm run nodemon",
     "tailwind": "tailwindcss build -i ./public/css/input.css -o ./public/css/styles.css",
     "nodemon": "./node_modules/nodemon/bin/nodemon.js index.js",
-    "start": "node index.js"
+    "start": "node index.js",
+    "test:e2e": "playwright test"
   },
   "author": "Jeff Mason",
   "license": "ISC",
   "dependencies": {
-    "@hapi/basic": "^6.0.0",
     "@hapi/cookie": "^11.0.2",
     "@hapi/hapi": "^20.3.0",
     "@hapi/inert": "^6.0.3",
     "@hapi/joi": "^17.1.1",
     "@hapi/vision": "^6.0.1",
-    "bcrypt": "^5.0.1",
     "handlebars": "^4.7.7",
     "pokersolver": "^2.1.4",
     "socket.io": "^4.4.1"
@@ -28,6 +27,7 @@
   "devDependencies": {
     "@hapi/code": "^8.0.3",
     "@hapi/lab": "^24.2.1",
+    "@playwright/test": "^1.65.2",
     "nodemon": "^2.0.7",
     "readline-sync": "^1.4.10",
     "tailwindcss": "^3.0.22"
@@ -48,6 +48,6 @@
     "ext": "js,json,html"
   },
   "engines": {
-    "node": "14.x"
+    "node": ">=18"
   }
 }

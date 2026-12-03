@@ -28,7 +28,7 @@ exports.init = async function () {
     });
 
     let context = {
-        title: 'Poker Pig',
+        title: 'Poker for People',
         message: 'Bring home the bacon for charity',
     };
 
@@ -64,8 +64,9 @@ exports.init = async function () {
     server.auth.strategy('session', 'cookie', {
         cookie: {
             name: 'sid-example',
-            password: '!wsYhFA*C2U6nz=Bu^%A@^F#SF3&kSR6',
-            isSecure: false
+            // Set COOKIE_PASSWORD (32+ chars) in production; the fallback is for local dev only.
+            password: process.env.COOKIE_PASSWORD || '!wsYhFA*C2U6nz=Bu^%A@^F#SF3&kSR6',
+            isSecure: process.env.NODE_ENV === 'production'
         },
         redirectTo: '/',
         // Subsequent requests containing the session cookie are authenticated 

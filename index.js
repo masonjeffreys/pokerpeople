@@ -1,5 +1,5 @@
 'use strict';
-console.log("Beginning Poker For the People");
+console.log("Beginning Poker for People");
 
 const { init, start } = require('./server.js');
 
