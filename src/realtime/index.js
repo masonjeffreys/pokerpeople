@@ -9,60 +9,55 @@ exports.plugin = {
         let userString = options.userString; // the user string ('user')
         let userIdString = options.userIdString; // the userId ('id')
 
-        module.server = server;
-        module.options = options;
-
         var io = require('socket.io')(server.listener);
         
 
-        io.on('connection', function (socket) {
-            // Expose socket for use in Handlers
-            module.socket = socket;
-            
-            socket.use(([event, ...args], next) => {
-                // Socket middleware runs on every request.
-                // do something with the packet (logging, authorization, rate limiting...)
-                // do not forget to call next() at the end
-                // let userId = state.states[cookieName][userString][userIdString];
-                
-                module.server.states.parse(socket.request.headers.cookie).then(function(state){
-                    let userId = state.states[cookieName][userString][userIdString];
-                    module.userId = userId;
-                    console.log("*** Request from user id ", userId);
-                    next();
-                });
+        const events = {
+            'add player': Handlers.simulateAnotherPlayerJoining,
+            'start game': Handlers.startGame,
+            'new game': Handlers.newGame,
+            'test mode': Handlers.toggleTestMode,
+            'next hand': Handlers.nextHand,
+            'check': Handlers.check,
+            'call': Handlers.call,
+            'all in': Handlers.allIn,
+            'fold': Handlers.fold,
+            'bet': Handlers.bet,
+            'advance': Handlers.advance,
+            'muck': Handlers.muckChoice,
+            'buy back in': Handlers.buyBackIn,
+            'increase starting chips': Handlers.increaseStartingChips,
+            'decrease starting chips': Handlers.decreaseStartingChips,
+            'newMessage': Handlers.newMessage, // chat
+            'goodbye': Handlers.goodbye
+        };
 
+        io.on('connection', function (socket) {
+            // Everything a handler needs to know about who sent an event and for which table.
+            // The user and table were checked by the middleware below when the socket connected.
+            const ctx = {
+                server: server,
+                io: io,
+                socket: socket,
+                userId: socket.data.userId,
+                gameCode: socket.handshake.query.gameCode
+            };
+
+            Object.keys(events).forEach(eventName => {
+                socket.on(eventName, (...args) => {
+                    console.log("*** ", eventName, " from user id ", ctx.userId, " at table ", ctx.gameCode);
+                    try {
+                        events[eventName](ctx, ...args);
+                    } catch (err) {
+                        // Never let one bad event crash the server (and end every table).
+                        console.error("Error handling '" + eventName + "':", err);
+                    }
+                });
             });
 
-            // As soon as someone joins, broadcast new game state to everyone
-            // Everyone needs new state since we have a new player
-            let gameCode = socket.handshake.query.gameCode;
-            socket.join("game" + gameCode);
-            socket.server.to("game" + gameCode).emit('new state', Handlers.getState());
-
-            // Set up listeners for other room events
-            // This will be player actions, player leaving, 
-            socket.on('add player', Handlers.simulateAnotherPlayerJoining);
-            socket.on('start game', Handlers.startGame);
-            socket.on('new game', Handlers.newGame);
-            socket.on('test mode', Handlers.toggleTestMode);
-            socket.on('next hand', Handlers.nextHand);
-            socket.on('check', Handlers.check);
-            socket.on('call', Handlers.call);
-            socket.on('all in', Handlers.allIn);
-            socket.on('fold', Handlers.fold);
-            socket.on('bet', Handlers.bet);
-            socket.on('advance', Handlers.advance);
-            socket.on('muck', Handlers.muckChoice);
-            socket.on('buy back in', Handlers.buyBackIn);
-            socket.on('increase starting chips', Handlers.increaseStartingChips);
-            socket.on('decrease starting chips', Handlers.decreaseStartingChips);
-
-            // Add chat functionality
-            socket.on('newMessage', Handlers.newMessage);
-
-            // Do something on leaving table?
-            socket.on('goodbye', Handlers.goodbye);
+            // As soon as someone joins, send the new game state to everyone at the table
+            socket.join("game" + ctx.gameCode);
+            Handlers.getState(ctx);
 
             // Do something if socket disconnects
             socket.on("disconnecting", () => {
@@ -127,6 +122,7 @@ exports.plugin = {
                 // Store socket ID with user for private events later
                 // This does prevent a user from playing multiple games at once.
                 user.socketId = socket.id;
+                socket.data.userId = user.id;
 
                 //everything is fine, session is authenticated and we accept the
                 //connection
