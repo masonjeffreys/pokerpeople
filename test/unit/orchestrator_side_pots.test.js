@@ -281,7 +281,7 @@ describe('handles side pot scenario 4',()=>{
     Orchestrator.startGame(game);
     game.players[1].chips = 30; // SB has 35 chips total (5 in pot)
     game.players[2].chips = 75; // BB has 85 total (10 in pot)
-    game.players[3].chips = 60;
+    game.players[3].chips = 70; // enough to call 10 and then 55 more
 
     it('will allow an all in', () => {
         Orchestrator.actionCall(game, getPlayer(game)); // Player 3 Calls 10. D, SB, BB haven't acted
@@ -320,7 +320,7 @@ describe('handles side pot scenario 5',()=>{
     Orchestrator.startGame(game);
     game.players[1].chips = 30; // SB has 35 chips total (5 in pot)
     game.players[2].chips = 75; // BB has 85 total (10 in pot)
-    game.players[3].chips = 60;
+    game.players[3].chips = 85; // enough to call 10 and then 75 more
 
     it('will allow an all in', () => {
         Orchestrator.actionCall(game, getPlayer(game)); // Player 3 Calls 10. D, SB, BB haven't acted
@@ -336,7 +336,7 @@ describe('handles side pot scenario 5',()=>{
     it('will allow an second higher all in', () => {
         Orchestrator.actionBet(game, getPlayer(game), 75); // BB Raises w/o going all in
         // 10 35 85 10
-        Orchestrator.actionCall(game, getPlayer(game)); // Player 3 calls - in for 55.
+        Orchestrator.actionCall(game, getPlayer(game)); // Player 3 calls - in for 85.
         // Total is 10 + 35 + 85 + 85
         expect(game.table.pots.length).to.equal(3);
         expect(Utils.potTotal(game.table.pots[0])).to.equal(40);

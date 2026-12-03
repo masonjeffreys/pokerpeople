@@ -33,11 +33,17 @@ function nextStreet(currentStreet) {
 }
 
 function buyBackIn(game, player){
-    if (player.chips <= 0 || player.gameState == "OUT"){
+    if (player.gameState == "OUT"){
+        // Rejoin the game, but sit out any hand already in progress.
+        // An all-in player with 0 chips is still ACTIVE and keeps their stake in the current hand.
+        player.gameState = "ACTIVE";
         player.handState = "FOLD";
-        player.gameState = "IN";
     }
     player.chips = player.chips + game.table.startingChips;
+    if (game.status == 'complete' && !isGameComplete(game)){
+        // Enough players are back to keep playing.
+        game.status = 'hand-complete';
+    }
 }
 
 function setStartingChips(startingChips){
@@ -131,6 +137,7 @@ function setupHand(game) {
         player.handState = "IN";
         player.publicHand = false;
     })
+    game.status = 'in-progress';
     game.table.street = STREETS[0]; // Sets to 'preflop'
     game.table.dealerPosition = Utils.nextValidPlayerIndex(game.players, game.table.dealerPosition);
     // Not sure whether to set button on player or table or both?
@@ -159,16 +166,18 @@ function setupHand(game) {
 
 function makeBlindBets(game) {
     // Get Indices for various players
-    let smallBlindIndex = Utils.nextValidPlayerIndex(game.players, game.table.dealerPosition);
+    // Heads-up, the button posts the small blind (and so acts first preflop, last after the flop).
+    let playersInHand = game.players.filter(p => p.gameState == "ACTIVE" && p.chips > 0).length;
+    let smallBlindIndex = playersInHand == 2
+        ? game.table.dealerPosition
+        : Utils.nextValidPlayerIndex(game.players, game.table.dealerPosition);
     game.players[smallBlindIndex].smallBlind = true;
     var bigBlindIndex = Utils.nextValidPlayerIndex(game.players, smallBlindIndex);
     game.players[bigBlindIndex].bigBlind = true;
 
-    // Bet the small blind
-    applyBet(game, smallBlindIndex, game.table.smallBlind)
-
-    // Bet the big blind
-    applyBet(game, bigBlindIndex, game.table.bigBlind)
+    // Bet the blinds. A player who can't cover a blind is all in for what they have.
+    applyBet(game, smallBlindIndex, Math.min(game.table.smallBlind, game.players[smallBlindIndex].chips))
+    applyBet(game, bigBlindIndex, Math.min(game.table.bigBlind, game.players[bigBlindIndex].chips))
 
     // Advance betting round one more time to get to active player
     // This player is 'under the gun'
@@ -196,6 +205,10 @@ function applyBet(game, playerIndex, amount) {
 
     game.table.addBet(game.players[playerIndex].id, amount, game.table.pots.length - 1);
     game.players[playerIndex].makeBet(amount);
+    if (game.players[playerIndex].chips == 0 && game.players[playerIndex].handState == "IN") {
+        // Calling or posting a blind with every remaining chip is an all-in.
+        game.players[playerIndex].handState = "ALLIN";
+    }
 
     if (anyoneAlreadyAllIn){
         // might have side pots
@@ -222,7 +235,7 @@ function equalizeFundsAndCreateSidePot(game) {
     // goal is to put player amounts in correct pots
 
     // All players must have acted to calc side pots
-    allActed = true;
+    let allActed = true;
     game.players.forEach(p => {
         if (p.actedInStreet == false && p.handState != "FOLD"){
             allActed = false;
@@ -232,7 +245,12 @@ function equalizeFundsAndCreateSidePot(game) {
         console.log("All players haven't acted. Willl not calc sidepots");
         return;
     }
+    buildPots(game);
+}
 
+function buildPots(game) {
+    // Layer each player's total contribution into a main pot and side pots,
+    // one layer per distinct amount put in by a player still in the hand.
     let sortableList = [];
     game.players.forEach(player => {
 
@@ -257,9 +275,9 @@ function equalizeFundsAndCreateSidePot(game) {
         console.log("status: ", p.id, p.status, p.amount);
         if (p['status'] == "IN" || p['status'] == "ALLIN") {
             // we have an active player. with an amount e.g. 40
-            playerAmounts = {}
-            potAmount = p.amount;
-            potTotal = 0;
+            let playerAmounts = {}
+            let potAmount = p.amount;
+            let potTotal = 0;
             sortableList.forEach(p2 => {
                 if (p2.amount == 0) {
                     // do nothing
@@ -363,7 +381,7 @@ function actionBet(game, player, amount) {
         // player going all in. Doesn't have to meet min raise.
         actionAllIn(game, player);
     }
-    else if (amount < callAmount + game.table.minRaise && amount != maxRaiseByOthers) {
+    else if (amount < callAmount + game.table.minRaise && amount != callAmount + maxRaiseByOthers) {
         // bet wasn't large enough and is not pushing another player all in. Shouldn't be allowed.
         throw new Error("Not a big enough raise and not " + maxRaiseByOthers + ". Min raise is " + game.table.minRaise + " over " + callAmount + " to call.");
     } else if (amount > player.chips) {
@@ -381,6 +399,10 @@ function actionBet(game, player, amount) {
 }
 
 function actionCall(game, player) {
+    if (Utils.getCallAmount(game.table, game.players, player) >= player.chips) {
+        // Calling for everything (or more than) the player has left is an all-in.
+        return actionAllIn(game, player);
+    }
     // Record that player has acted in street (used for later determination of when the street is over)
     player.actedInStreet = true;
     applyBet(game, game.table.activeIndex, Utils.getCallAmount(game.table, game.players, player));
@@ -520,7 +542,29 @@ function getPlayerIdsLeft(game) {
     return playersLeft;
 }
 
+function settleBets(game) {
+    // Called when a betting round ends. Works from each player's total contribution to the hand:
+    // 1. Return any part of the biggest bet that nobody else matched (an uncalled bet).
+    // 2. Rebuild the main pot and side pots so each all-in player can only win what they matched.
+    let contributions = game.players.map(p => ({ player: p, amount: Utils.playerCurrentBetInt(game.table, p) }));
+    let sorted = contributions.slice().sort((a, b) => b.amount - a.amount);
+    if (sorted.length > 1 && sorted[0].amount > sorted[1].amount) {
+        let refund = sorted[0].amount - sorted[1].amount;
+        sorted[0].player.chips = sorted[0].player.chips + refund;
+        sorted[0].amount = sorted[1].amount;
+    }
+    let playerAmounts = {};
+    contributions.forEach(c => {
+        if (c.amount > 0) {
+            playerAmounts[c.player.id] = { amount: c.amount };
+        }
+    });
+    game.table.pots = [{ id: 0, playerAmounts: playerAmounts, highBet: sorted.length ? sorted[0].amount : 0 }];
+    buildPots(game);
+}
+
 function advanceStreet(game) {
+    settleBets(game);
     // Set table to next street
     game.table.street = nextStreet(game.table.street);
     game.table.minRaise = game.table.bigBlind;
@@ -645,11 +689,17 @@ function calculatePotWinner(table, pot, potIndex, players) {
 
     let winningHands = Solver.winners(solutions);
     let winnersCount = winningHands.length;
+    // Split evenly in whole chips. Any odd chips go one each to the winners
+    // closest to the left of the button.
+    let seatsFromButton = (player) => (players.indexOf(player) - table.dealerPosition - 1 + players.length) % players.length;
+    winningHands.sort((a, b) => seatsFromButton(handsByPlayer[a.index].player) - seatsFromButton(handsByPlayer[b.index].player));
+    let share = Math.floor(potTotal / winnersCount);
+    let oddChips = potTotal - share * winnersCount;
     console.log("*** handsByPlayer are ", handsByPlayer);
     console.log("*** winningHands are ", winningHands);
-    winningHands.forEach(function (winningHand) {
+    winningHands.forEach(function (winningHand, place) {
         let winningPlayer = handsByPlayer[winningHand.index].player
-        let winningAmount = potTotal / winnersCount;
+        let winningAmount = share + (place < oddChips ? 1 : 0);
         resultsList.push({
             winner_id: winningPlayer.id,
             winner_name: winningPlayer.prettyName(),

@@ -123,7 +123,7 @@ function countValidPlayers(players){
 }
 
 function currentMaxBet(table, players){
-    val = 0;
+    let val = 0;
     players.forEach(function(player){
         if (playerCurrentBetInt(table, player) > val){
             val = playerCurrentBetInt(table, player)
@@ -249,7 +249,7 @@ function getOptions(gameStatus, players, player, table){
         actionOpts.muck = true; // only action is to respond to muck request
     } else {
         let callAmounts = getCallAmounts(table, players, player);
-        let callAmount = callAmounts[callAmounts.length - 1];
+        let callAmount = getCallAmount(table, players, player); // owed across every pot
         let upperLimit = Math.min(maxRaiseByOthers(table, players, player) + callAmount, player.chips);
         if (canFold(player)){
             // Is player allowed to fold?
@@ -332,8 +332,7 @@ function canRaise(players, playerOfInterest, table){
     } else {
         var raiseAllowed = false;
         players.forEach(function(player){
-            let callAmounts = getCallAmounts(table, players, player);
-            let callAmount = callAmounts[callAmounts.length - 1];
+            let callAmount = getCallAmount(table, players, player);
             console.log("player ", player.id, " bet is ", playerCurrentBet(table, player));
             if (player.actedInStreet && playerCurrentBetInt(table, player) == currentMaxBet(table, players)) {
                 console.log(player.id, " is current with bet.")
@@ -381,7 +380,7 @@ function maxRaiseByOthers(table, players, playerToExclude){
     // they have left to match a possible raise.
     players.forEach(player => {
         if (player.id != playerToExclude.id && player.handState == "IN"){
-            let callAmount = getCallAmounts(table, players, player);
+            let callAmount = getCallAmount(table, players, player);
             let possibleRaise = player.chips - callAmount;
             if (possibleRaise > maxRaiseByOthers){
                 maxRaiseByOthers = possibleRaise;
@@ -395,7 +394,7 @@ function getBetRange(players, playerOfInterest, table, callAmounts){
     // If we are calling this function, player is legally allowed to raise.
     // Need to determine what the possible bet range is, considering existing pots and player chips.
     // determine if another player can match or exceed this bet.
-    let callAmount = callAmounts[callAmounts.length - 1];
+    let callAmount = getCallAmount(table, players, playerOfInterest);
     let maxRaise = maxRaiseByOthers(table, players, playerOfInterest);
     console.log("Max match by another player is: ", maxRaise);
 
